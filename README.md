@@ -23,6 +23,8 @@ A Spring Boot REST API that **intentionally contains security vulnerabilities** 
 | `/file?filename=` | GET | File read endpoint (vulnerable to path traversal) |
 | `/ping?host=` | GET | Ping endpoint (vulnerable to command injection) |
 | `/ping_secure?host=` | GET | Secure ping endpoint |
+| `/crypto/rsa-2048`, `/crypto/ec-p256`, `/crypto/dsa`, `/crypto/ed25519`, `/crypto/dh-2048` | GET | Generate a key pair and sign a message with a non-post-quantum algorithm (reported by Snyk Code) |
+| `/crypto/rsa-3072`, `/crypto/ec-p384` | GET | Same, with algorithms the NSA advisory permits in the interim (not reported) |
 | `/swagger-ui/index.html` | GET | Swagger API documentation |
 
 ## Known Security Vulnerabilities
@@ -37,6 +39,21 @@ The `/ping` endpoint is vulnerable to OS command injection, allowing attackers t
 
 ### 3. Vulnerable Dependencies
 - **Log4j 2.14.0** - Affected by Log4Shell (CVE-2021-44228)
+
+### 4. Non-Post-Quantum Cryptography
+`CryptoController` uses public-key algorithms that the NSA's December 2026 post-quantum advisory lists as migration targets. Snyk Code reports each use as a low severity `java/NonPqcEncryption` finding that names the algorithm ([release note](https://updates.snyk.io/snyk-code-now-reports-cryptography-that-needs-a-post-quantum-migration-plan/)):
+
+| Method | Algorithm | Reported |
+|--------|-----------|----------|
+| `legacyRsa` | RSA 2048 | Yes |
+| `legacyEllipticCurve` | EC P-256 | Yes |
+| `legacyDsa` | DSA | Yes |
+| `legacyEdDsa` | EdDSA (Ed25519) | Yes |
+| `legacyDiffieHellman` | DH 2048 | Yes |
+| `interimRsa` | RSA 3072 | No |
+| `interimEllipticCurve` | EC P-384 | No |
+
+The last two are permitted in the interim but remain quantum-vulnerable, so the rule is one input to a migration plan, not a full cryptographic inventory. To see the findings, run `snyk code test`; teams that fail pipelines on low severity can raise `--severity-threshold` while they plan.
 
 ## Prerequisites
 
